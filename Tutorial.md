@@ -1,17 +1,82 @@
-Author: Adam Pines Date: 10/30/17 Replicator: TBD
+Author: Adam Pines
 
-Goal: To run Neurite Orientation Dispersion and Density Imaging (NODDI) using Accelerated Microstructure Imaging via Convex Optimization (AMICO). NODDI allows you to obtain an orientation dispersion index, isotropic volume fraction, and neurite density from multi-shell diffusion data1. AMICO uses a linear system to fit models to the diffusion, which produces negligibly different final results from the original NODDI method, and reduces the time taken to do so by several orders of magnitude2.
+Date: 4/12/19
 
-Input data: Input data should be a multi-shell diffusion imaged time series. This will include at least one .nii or .nii.gz file, a .bvec file, and a .bval file.
+Replicator: Matthew Cieslak
 
-Input data path: /data/joy/BBL/tutorials/exampleData/AMICO_NODDI
+Goal: To replicate comparative developmental and head-motion analyses of FA, ICVF, and RTOP in **five** subjects
 
-Input code path: /data/joy/BBL/tutorials/code/AMICO_NODDI
+Input data: Initial Data consists of subjects' T1's, topup reference scan, and multi-shell DWI's (b=0, 300, 800, and 2000). Pre-calculated transformation matrices are also utilized, as well as study templates.
 
-Syntax: If data is already fully processed, skip to the fourth paragraph. To prepare data for NODDI, you’ll need to preprocess the diffusion data. The first step is topup, for which you’ll need at least one volume acquired with a different phase encoding direction to allow topup to account for phase encoding direction dependent distortions to the primary time series. There should also be an acquisition parameters file with at least two rows of four numbers. These numbers indicate phase encoding direction, as well as a calculation based off of the echo spacing and epi factor. If you don’t have this file, fear not, as you can calculate it. A brief and better explanation is available at https://fsl.fmrib.ox.ac.uk/fsl/fslwiki/topup/Faq. After running topup, you can feed the output into eddy. More thorough explanations of topup and eddy are available on FSL’s website. Quality assurance is also recommended; Mark Elliot has dti_qa_v4 (or v3) available in his scripts bin. As NODDI output is in subject sequence space, you’ll also want to coregister it to structural and then template space. The initial NODDI/grmpy pipeline used antsApplyTransforms to do this. In summary, before actually running AMICO (which runs NODDI in its own way), ideally you’ll run qa, topup, eddy, and calculate the needed affine and warping (.mat files) from antsApplyTransforms from a b0 image, the subjects structural image, and a template image. At this point, most of your work is done. Run amioGlobalInitialize.m before running subjects, and change the script “generate_AmicoM.pl” to direct it to your inputs (final diffusion-weighted image, final bvecs and bvals, binary brain mask). Note you’ll need to change the variables starting about 20 lines down, but also the input to AMICO_SetSubject to match your directory structure (i.e., so that the first input is the folder containing all of your subjects). Using a mask generated from the subject’s structural image and using antsApplyTransforms to bring the mask into sequence space is recommended. The README in the example folder will provide more detail on AMICO commands and dependents. Note: You’ll need more than default RAM to run eddy and AMICO, which take about 4 and .5 hours, respectively. Be sure to request more with qlogin or qsub by using h_vmem=8G,s_vmem=7.8G! Other Note: Inconveniently, the bvals in grmpy (and the example dataset) often come out 5-10 off of their actual value (i.e., 1995, 2000, 2005, and 2010 are in reality the same b-value). You can quickly round these to the nearest bval using another one of Mark Elliot’s scripts, bval_rounder. This feature is built into his dti_qa_v4 script.
+Path to example input data: /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/raw/
 
-Output: After running AMICO/NODDI, you should have scalar maps for FIT_dir, FIT_ICVF, FIT_ISOVF, FIT_OD, and a config file. ICVF corresponds to neurite density, OD to orientation dispersion, ISOVF to isotropic diffusion volume fraction, and fit to the actual calculated directionality of the fibers.
+Code: /data/joy/BBL/tutorials/code/multishell_diffusion
 
-Zhang, H., Schneider, T., Wheeler-Kingshott, C. A., & Alexander, D. C. (2012). NODDI: practical in vivo neurite orientation dispersion and density imaging of the human brain. NeuroImage, 61(4), 1000–1016. https://doi.org/10.1016/j.neuroimage.2012.03.072
+## **1. Preprocessing (Raw --> Distortion corrected image)**
+_Preprocessing though the wrapper will submit Multishell_PreProc jobs for each subject._
 
-Daducci, A., Canales-Rodríguez, E. J., Zhang, H., Dyrby, T. B., Alexander, D. C., & Thiran, J.-P. (2015). Accelerated Microstructure Imaging via Convex Optimization (AMICO) from diffusion MRI data. NeuroImage, 105(Supplement C), 32–44. https://doi.org/10.1016/j.neuroimage.2014.10.026
+Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PreProc/wrap_MultiShell_PreProc.sh`
+
+Output: topup, motion, and eddy corrected data with t1 mask. Also includes coregistrations (transforms via .mat files and needed coregistered images) for each subject. NODDI scalars (and their coregs) are also included in preproc - should output to an AMICO/NODDI folder within subject directory.
+
+## **2. MAPL Fitting**
+_This also works as a wrapper. Fits MAPL to preproced data._
+
+Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wrap_MultiShell_mapl.sh`
+
+Output: RTAP,RTPP, and RTOP for subjects. Also can output basis function fits.
+
+## **3. Tractography**
+_FA/Tractography in wrapper form. Like others, it will run through every subject in your "general" file path._
+
+Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wrap_determTract.sh`
+
+Output: Camino FA map, scalar weighted connectivity matrices.
+
+
+## **4. Standard Space Developmental Effects (Mean White matter, voxelwise)**
+
+_Here we have to extract the mean white matter value of each scalar. This is done in standard space using a standardized white matter mask for a basis of equivalence between subjects. First you have to_:
+
+**4a) transform all subject scalar maps to the PNC template using ANTs.**
+
+Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wrap_MultiShell_std_space.sh`
+
+Output: RTOP and FA in Standard PNC space in each subjects `/norm/` folder. ICVF Should already be there from the preproc steps.
+
+**4b) mean values of all scalars from white matter mask in standard/PNC space**
+
+_Literally just 3dROIstats commands in a for loop. Set to print out .txt file to users' home directory._
+
+Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wm_mask_stats.sh`
+
+Output: .txt files with mean scalar values of subjects' white matter
+
+**4c) Voxelwise analyses**
+
+_This step utilizes Angels' voxelwise wrapper. Example listed is for FA._
+
+Syntax: `/data/joy/BBL/applications/R-3.5.1/bin/Rscript /data/jux/BBL/applications-from-joy/groupAnalysis/gam_voxelwise.R -c /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/Voxelwise/rdsFiles/fa_voxelwise.rds -o /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/Voxelwise/voxelwise_fa -p "path.val" -m /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/templates/pnc_wm_prior_bin2mm.nii.gz -i include -u 'bblid' -f '~s(age,k=4)+meanRELrms.x' -n 1 -s 0 -r true -a "fdr" -k 1`
+
+To run on ICVF and RTOP, replace fa_voxelwise.rds with icvf_voxelwise.rds and rtop_voxelwise.rds. Additionally, replace the output directory (`Voxelwise/voxelwise_fa` -> `Voxelwise/voxelwise_icvf`), etc.
+
+Output: Voxelwise maps of GAM evaluations of input terms. Map used for paper was gamPadjusted_fdr_sage.nii.gz. 
+
+## **5. Edgewise analyses**
+
+_Here we use scalar weighted tractography edges to run analyses. This involves taking the squareform of each matrix (vectorizing), stacking them into one 2-D matrix, making a generalized additive model on each possible edge, and FDR-correcting them_
+
+**5a) Squareforming and stacking**
+_Squareform_new (matlab lingo) is a matlab script. It vectorizes and saves connectivity values to subject directories_
+
+Syntax: `matlab -nodisplay -r 'run /data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/squareform_new.m' -r 'exit'`
+
+_Then to combine (prints out in home directory)_
+
+Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/SQcombine.sh`
+
+**5b) GAM/p-val correction**
+
+_R scripting for this one, takes a while given the number of possible edges in 200 ROIs_
+
+Syntax: `Rscript /data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/edge_gams.R`
