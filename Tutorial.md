@@ -59,41 +59,55 @@ _Here we have to extract the mean white matter value of each scalar. This is don
 
 Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wrap_MultiShell_std_space.sh`
 
+This script will:
+
+* Use previously calculated transforms to bring scalar maps to template space
+
 Output: RTOP and FA in Standard PNC space in each subjects `/norm/` folder. ICVF Should already be there from the preproc steps.
 
 **4b) mean values of all scalars from white matter mask in standard/PNC space**
 
-_Literally just 3dROIstats commands in a for loop. Set to print out .txt file to users' home directory._
-
 Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wm_mask_stats.sh`
+
+This script will:
+
+* Extract the average value of each scalar within the specified mask, and output these values inot a .txt file
 
 Output: .txt files with mean scalar values of subjects' white matter
 
 **4c) Voxelwise analyses**
 
-_This step utilizes Angels' voxelwise wrapper. Example listed is for FA._
+_This step utilizes the voxel package in R (https://cran.r-project.org/web/packages/voxel/voxel.pdf). Example listed is for FA._
 
 Syntax: `/data/joy/BBL/applications/R-3.5.1/bin/Rscript /data/jux/BBL/applications-from-joy/groupAnalysis/gam_voxelwise.R -c /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/Voxelwise/rdsFiles/fa_voxelwise.rds -o /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/Voxelwise/voxelwise_fa -p "path.val" -m /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/templates/pnc_wm_prior_bin2mm.nii.gz -i include -u 'bblid' -f '~s(age,k=4)+meanRELrms.x' -n 1 -s 0 -r true -a "fdr" -k 1`
 
+This script will:
+* Calculate a generalized additive model at each voxel in standard space using the specified covariates.
+* Output calculations (spatial P, Padjusted, T, and Z statistics)
+
 To run on ICVF and RTOP, replace fa_voxelwise.rds with icvf_voxelwise.rds and rtop_voxelwise.rds. Additionally, replace the output directory (`Voxelwise/voxelwise_fa` -> `Voxelwise/voxelwise_icvf`), etc.
 
-Output: Voxelwise maps of GAM evaluations of input terms. Map used for paper was gamPadjusted_fdr_sage.nii.gz. 
+Output: Voxelwise maps of GAM evaluations of input terms. Map used for manuscript was gamPadjusted_fdr_sage.nii.gz. 
 
 ## **5. Edgewise analyses**
 
 _Here we use scalar weighted tractography edges to run analyses. This involves taking the squareform of each matrix (vectorizing), stacking them into one 2-D matrix, making a generalized additive model on each possible edge, and FDR-correcting them_
 
 **5a) Squareforming and stacking**
-_Squareform_new (matlab lingo) is a matlab script. It vectorizes and saves connectivity values to subject directories_
 
 Syntax: `matlab -nodisplay -r 'run /data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/squareform_new.m' -r 'exit'`
 
-_Then to combine (prints out in home directory)_
+This script will:
+* Vectorize and saves connectivity values to subject directories
 
 Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/SQcombine.sh`
+This script will:
+* Combine values from squareform_new.m and print them out concatenated in the user's home directory
 
 **5b) GAM/p-val correction**
 
-_R scripting for this one, takes a while given the number of possible edges in 200 ROIs_
-
 Syntax: `Rscript /data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/edge_gams.R`
+This script will:
+* Load in QA data for inclusion as a covariate in models
+* Utilize the concatenated matrix of all possible structural connections in all subjects to run construct a generalized additive model around each one
+* Evaluate the number of edges related to covariates at the p < 0.05 level, after FDR correcting for multiple comparisons
