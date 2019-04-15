@@ -1,35 +1,52 @@
-Author: Adam Pines
-
-Date: 4/12/19
-
-Replicator: Matthew Cieslak
+Author: Adam Pines | Date: 4/12/19 | Replicator: Matthew Cieslak
 
 Goal: To replicate comparative developmental and head-motion analyses of FA, ICVF, and RTOP in **five** subjects
 
-Input data: Initial Data consists of subjects' T1's, topup reference scan, and multi-shell DWI's (b=0, 300, 800, and 2000). Pre-calculated transformation matrices are also utilized, as well as study templates.
+Input data: Initial Data consists of subjects' T1's, topup reference scan, and multi-shell DWI's (b=0, 300, 800, and 2000 in this instance). Pre-calculated transformation matrices are also utilized, as well as study templates.
 
 Path to example input data: /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/raw/
 
 Code: /data/joy/BBL/tutorials/code/multishell_diffusion
 
 ## **1. Preprocessing (Raw --> Distortion corrected image)**
-_Preprocessing though the wrapper will submit Multishell_PreProc jobs for each subject._
 
 Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PreProc/wrap_MultiShell_PreProc.sh`
+
+This script will:
+* Submit separate preprocessing jobs for each subject in its directory ($general)
+* Create a log directory for each subject
+* Make the directory structure for each subject's diffusion images
+* Implement Mark Elliott's QA scripts to calculate image quality metrics and correct b-values
+* Run FSL's _topup_ to calculate distortion estimations for phase encoding direction induced distortions
+* Feed this correction is fed into FSL 5.0.11's _eddy_, the GPU version of this program can be accessed with a `1` flag (will require editing the wrapper to submit this flag)
+* Register subject's T1s to diffusion sequence space using flirt Boundary based registration and ANTs, and use this T1 for masking purposes
+* Estimate the NODDI model via AMICO (https://github.com/daducci/AMICO)
+* Transform NODDI outputs to template space
 
 Output: topup, motion, and eddy corrected data with t1 mask. Also includes coregistrations (transforms via .mat files and needed coregistered images) for each subject. NODDI scalars (and their coregs) are also included in preproc - should output to an AMICO/NODDI folder within subject directory.
 
 ## **2. MAPL Fitting**
-_This also works as a wrapper. Fits MAPL to preproced data._
 
 Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wrap_MultiShell_mapl.sh`
+
+This script will:
+* Submit separate jobs for each subject in its directory ($general)
+* Fit MAPL to the corrected diffusion data using dmipy (https://github.com/AthenaEPI/dmipy)
+* Save MAP-MRI scalar outputs, as well as the basis function fits.
 
 Output: RTAP,RTPP, and RTOP for subjects. Also can output basis function fits.
 
 ## **3. Tractography**
-_FA/Tractography in wrapper form. Like others, it will run through every subject in your "general" file path._
 
 Syntax: `/data/joy/BBL/tutorials/code/multishell_diffusion/PostProc/wrap_determTract.sh`
+
+This script will:
+* Submit separate jobs for each subject in its directory ($general)
+* Fit a diffusion tensor model in Camino (http://camino.cs.ucl.ac.uk/) using the wdt weighted tensor option(Jones & Basser, 2004)
+* Utilize various T1 features to guide tractography (CSF as exclusion mask, white matter as inclusion mask)
+* Run deterministic tractography on processed diffusion images
+* Generate a fractional anisotropy (FA) map from Camino
+* Generate weighted connectivity matrices for ICVF, FA, and RTOP
 
 Output: Camino FA map, scalar weighted connectivity matrices.
 
