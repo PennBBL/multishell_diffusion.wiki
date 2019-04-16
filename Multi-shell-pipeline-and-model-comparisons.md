@@ -4,7 +4,7 @@ Goal: To replicate comparative developmental and head-motion analyses of FA, ICV
 
 Input data: Initial Data consists of subjects' T1's, topup reference scan, and multi-shell DWI's (b=0, 300, 800, and 2000 in this instance). Pre-calculated transformation matrices are also utilized, as well as study templates.
 
-Path to example input data (BBL INTERNAL ONLY): /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/raw/
+Path to example input data (BBL Internal Server Only): /data/joy/BBL/tutorials/exampleData/AMICO_NODDI/raw/
 
 [Code Repository](https://github.com/PennBBL/multishell_diffusion)
 
