@@ -1,1 +1,1 @@
-Welcome to the multishell_diffusion wiki!
+Welcome to the multi-shell diffusion wiki! Code tutorial is in the sidebar.
