@@ -8,7 +8,7 @@ Path to example input data (BBL Internal Server Only): /data/joy/BBL/tutorials/e
 
 [Code Repository](https://github.com/PennBBL/multishell_diffusion)
 
-## **1. Preprocessing (Raw --> Distortion corrected image)**
+## **1. Preprocessing (Raw dicoms to distortion corrected images and NODDI scalars)**
 
 [Script](https://github.com/PennBBL/multishell_diffusion/blob/master/PreProc/wrap_MultiShell_PreProc.sh)
 
